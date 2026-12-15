@@ -10,6 +10,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TSX = path.join(ROOT, "node_modules", ".bin", "tsx");
 
+// Chạy trong hook git (pre-push), env mang GIT_DIR của repo THẬT: "git init" ở thư mục tạm khi đó khởi tạo lại
+// repo thật thành bare (core.bare=true — đã xảy ra 15/12/2026). Bỏ mọi biến GIT_* để git chỉ thấy thư mục tạm.
+const noGitEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))) as NodeJS.ProcessEnv;
 function sandbox(): string {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "baor-gr-"));
   for (const f of ["scripts/guardrails.mts", "scripts/agent/guard-bash.mjs", "tsconfig.json", ".claude/settings.json", ".claude/agents/baor-reviewer.md", "docs/BAOR_PHASE01_STATUS.md"]) {
@@ -20,7 +23,7 @@ function sandbox(): string {
   fs.mkdirSync(path.join(d, "src"), { recursive: true });
   fs.writeFileSync(path.join(d, "tests", "a.test.ts"), 'import { test } from "node:test";\ntest("a", () => {});\n');
   fs.writeFileSync(path.join(d, "src", "a.ts"), "export const a = 1;\n");
-  execFileSync("git", ["init", "-q"], { cwd: d });
+  execFileSync("git", ["init", "-q"], { cwd: d, env: noGitEnv() });
   return d;
 }
 // Chuỗi vi phạm ghép từ mảnh lúc chạy: tệp test này không tự chứa vi phạm nguyên vẹn (guardrails quét cả tests/)
@@ -28,7 +31,7 @@ const J = (...p: string[]) => p.join("");
 const SKIP = J("sk", "ip");
 const TS_IGNORE = J("@ts", "-ignore");
 const ESL_OFF = J("/* eslint", "-disable */");
-const run = (d: string) => spawnSync(TSX, ["scripts/guardrails.mts"], { cwd: d, encoding: "utf8", env: { ...process.env, HOME: d } });
+const run = (d: string) => spawnSync(TSX, ["scripts/guardrails.mts"], { cwd: d, encoding: "utf8", env: { ...noGitEnv(), HOME: d } });
 
 test("guardrails: mã sạch đạt; mỗi vi phạm (kể cả dạng từng lọt) làm đỏ", () => {
   const clean = sandbox();
