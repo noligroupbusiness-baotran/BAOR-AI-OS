@@ -118,7 +118,8 @@ test("P2: 5 lần gửi × 1000 đường dẫn mới → bảng không phình v
   const rows = () => db.select().from(dbm.schema.remoteAssets).all().length;
   const batch = (k: number) => ({ hash: "", items: Array.from({ length: 1000 }, (_, i) => it(`music/r${k}-${i}.mp3`)) });
   // a) mỗi lần cách nhau 8 ngày: mục gỡ quá 7 ngày bị xoá hẳn
-  let t = Date.parse("2026-11-01T00:00:00Z");
+  // Mốc tính từ giờ thật: các bài trước ghi dòng theo giờ thật; mốc cố định sẽ "lùi về quá khứ" khi lịch trôi qua nó (đỏ từ 12/2026)
+  let t = Date.now() + 86_400_000;
   for (let k = 0; k < 5; k++, t += 8 * 86_400_000) {
     const v = rc.validateCatalog(batch(k));
     assert.ok(v.ok);
